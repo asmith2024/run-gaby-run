@@ -1,0 +1,22 @@
+:root { color-scheme: dark; font: 17px system-ui, sans-serif; }
+body {
+  margin: 0 auto; max-width: 32rem; background: #14171a; color: #f2f4f5;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+h1 { font-size: 1.3rem; margin: 0; }
+h2 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+p { margin: .4rem 0; }
+.muted { color: #a5adb3; }
+#now { font-size: 1.4rem; font-weight: 650; overflow-wrap: anywhere; }
+.controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin: 1rem 0; }
+button {
+  min-height: 3.25rem; border: 0; border-radius: .6rem; background: #2b3136; color: inherit;
+  font: inherit; touch-action: manipulation;
+}
+#play { background: #c8f169; color: #14171a; font-weight: 650; }
+input[type='range'] { width: 100%; height: 3rem; accent-color: #c8f169; }
+ol { list-style: none; margin: 0; padding: 0; }
+li button { width: 100%; text-align: left; padding: .5rem .8rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
+li button[aria-current] { outline: 2px solid #c8f169; }
+pre { white-space: pre-wrap; font-size: .8rem; background: #1d2125; padding: .7rem; border-radius: .6rem; min-height: 4rem; }
+.wide { width: 100%; }

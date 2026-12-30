@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Run Gaby Run" />
+    <title>Run Gaby Run</title>
+  </head>
+  <body>
+    <h1>Playback test</h1>
+    <p class="muted">Running as: <span id="mode"></span></p>
+    <p><label>Choose MP3s: <input id="files" type="file" accept=".mp3,audio/mpeg" multiple /></label></p>
+
+    <p id="now"></p>
+    <p class="muted">Next: <span id="next"></span></p>
+    <div class="controls">
+      <button id="back">Back</button>
+      <button id="play">Play</button>
+      <button id="stop">Stop</button>
+      <button id="forward">Next</button>
+    </div>
+    <button id="near-end" class="wide">Jump to last 20 seconds</button>
+
+    <h2><label for="tempo">Tempo <span id="tempo-value">0%</span></label></h2>
+    <input id="tempo" type="range" min="-15" max="15" step="1" value="0" />
+
+    <h2>Playlist</h2>
+    <ol id="playlist"></ol>
+
+    <h2>Log (newest first)</h2>
+    <pre id="log"></pre>
+    <button id="clear" class="wide">Clear log</button>
+    <audio id="audio" preload="auto"></audio>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
