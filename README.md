@@ -13,6 +13,7 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 - Shows the artist and title from each file's tags (ID3 or FLAC Vorbis comments), or from the filename (`Artist - Title.mp3`) if it has none.
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Adjusts tempo from -15% to +15% with pitch preserved.
+- Shows the song's base BPM and its BPM at the adjusted tempo. The base comes from the file's BPM tag or, if it has none, is estimated from the audio, so it can be wrong (sometimes half or double). Untagged files over 15 minutes are not estimated.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
 - Keeps an event log that survives the page being closed.
@@ -66,7 +67,8 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 The app is plain TypeScript built with Vite, with no runtime dependencies.
 
 - `src/player.ts`: playlist, playback, tempo and lock-screen controls
-- `src/metadata.ts`: reads artist and title from ID3 tags, FLAC tags or the filename
+- `src/bpm.ts`: finds a song's BPM from its tags or audio
+- `src/metadata.ts`: reads artist, title and BPM from ID3 tags, FLAC tags or the filename
 - `src/formats.ts`: the audio formats offered in the file picker
 - `src/drag.ts`: dragging songs to reorder them
 - `src/storage.ts`: saves playlists and songs in IndexedDB

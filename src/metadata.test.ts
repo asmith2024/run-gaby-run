@@ -33,6 +33,12 @@ describe('parseId3', () => {
     expect(parseId3(tag(2, [...ascii('TT2'), 0, 0, 3, 0, ...ascii('Hi')]))).toEqual({ title: 'Hi' })
   })
 
+  it('reads the BPM, ignoring zero', () => {
+    expect(parseId3(tag(3, frame('TBPM', [0, ...ascii('128')])))).toEqual({ bpm: 128 })
+    expect(parseId3(tag(3, frame('TBPM', [0, ...ascii('0')])))).toEqual({})
+    expect(parseId3(tag(2, [...ascii('TBP'), 0, 0, 4, 0, ...ascii('174')]))).toEqual({ bpm: 174 })
+  })
+
   it('undoes unsynchronisation', () => {
     expect(parseId3(tag(4, frame('TPE1', [1, 0xff, 0, 0xfe, 0x41, 0], 2)))).toEqual({ artist: 'A' })
   })
@@ -47,6 +53,10 @@ describe('parseVorbisComment', () => {
   it('reads UTF-8 values with any key case and joins repeats', () => {
     const bytes = new Uint8Array(comments('ALBUM=Hot Space', 'artist=Queen', 'Artist=Béla', 'TITLE=a=b'))
     expect(parseVorbisComment(bytes)).toEqual({ artist: 'Queen, Béla', title: 'a=b' })
+  })
+
+  it('reads the BPM', () => {
+    expect(parseVorbisComment(new Uint8Array(comments('bpm=127.5')))).toEqual({ bpm: 127.5 })
   })
 
   it('ignores empty values and truncated data', () => {

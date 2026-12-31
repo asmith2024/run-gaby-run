@@ -88,7 +88,9 @@ export const loadPlaylists = (): Promise<Playlist[]> =>
 export const savePlaylist = (playlist: Playlist): Promise<void> =>
   run('readwrite', (playlists, songs) => {
     const { id, name, tracks } = playlist
-    const added = tracks.map(({ id, artist, title, blob }) => (id === undefined ? songs.add({ artist, title, blob }) : null))
+    const added = tracks.map(({ id, artist, title, bpm, blob }) =>
+      id === undefined ? songs.add({ artist, title, bpm, blob }) : null,
+    )
     let songIds: number[] = []
     let saved: IDBRequest<IDBValidKey>
     // Requests finish in order, so every new song has its id by the time this one is done.
@@ -102,6 +104,16 @@ export const savePlaylist = (playlist: Playlist): Promise<void> =>
       playlist.id = saved.result as number
       tracks.forEach((track, i) => (track.id = songIds[i]))
     }
+  })
+
+/** Adds the BPM to a saved song, unless the song has been deleted. */
+export const saveBpm = (id: number, bpm: number): Promise<void> =>
+  run('readwrite', (_, songs) => {
+    const saved: IDBRequest<StoredSong | undefined> = songs.get(id)
+    saved.onsuccess = () => {
+      if (saved.result) songs.put({ ...saved.result, bpm })
+    }
+    return () => undefined
   })
 
 export const deletePlaylist = (id: number): Promise<void> =>

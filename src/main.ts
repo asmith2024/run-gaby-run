@@ -1,9 +1,10 @@
 import './styles.css'
+import { findBpm } from './bpm'
 import { makeDraggable } from './drag'
 import { acceptedFormats } from './formats'
 import { readTags } from './metadata'
 import { formatTime, moveItem, Player, type Track } from './player'
-import { deletePlaylist, loadPlaylists, savePlaylist, type Playlist } from './storage'
+import { deletePlaylist, loadPlaylists, saveBpm, savePlaylist, type Playlist } from './storage'
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T
 
@@ -307,6 +308,8 @@ function render(): void {
 
   renderPlaylists()
   renderProgress()
+  renderTempo()
+  void updateBpm()
 }
 
 const seek = $<HTMLInputElement>('seek')
@@ -341,11 +344,55 @@ $('clear').onclick = () => {
 
 const tempo = $<HTMLInputElement>('tempo')
 tempo.oninput = () => {
-  const percent = Number(tempo.value)
-  $('tempo-value').textContent = `${percent > 0 ? '+' : ''}${percent}%`
-  player.setRate(1 + percent / 100)
+  player.setRate(1 + Number(tempo.value) / 100)
+  renderTempo()
 }
 tempo.onchange = () => log(`tempo ${tempo.value}%`)
+
+/** Songs whose BPM could not be found, so that they are not tried again until the page is reopened. */
+const unknownBpm = new WeakSet<Track>()
+
+function renderTempo(): void {
+  const percent = Number(tempo.value)
+  $('tempo-value').textContent = `${percent > 0 ? '+' : ''}${percent}%`
+  const { current } = player
+  let text = ''
+  if (current?.bpm) {
+    text = `Base ${Math.round(current.bpm)} · Adjusted ${Math.round(current.bpm * (1 + percent / 100))} BPM`
+  } else if (current) text = unknownBpm.has(current) ? 'BPM unknown' : 'Finding BPM…'
+  $('bpm').textContent = text
+}
+
+let findingBpm = false
+
+/** Finds the current song's BPM if it is not known yet. Songs are decoded one at a time to limit memory use. */
+async function updateBpm(): Promise<void> {
+  const track = player.current
+  // Waits until the page is visible, so that decoding cannot disturb playback on a locked phone.
+  if (!track || track.bpm || unknownBpm.has(track) || findingBpm || document.hidden) return
+  if (!Number.isFinite(audio.duration)) return
+  findingBpm = true
+  try {
+    track.bpm = await findBpm(track.blob, audio.duration)
+  } catch (error) {
+    log(`could not find BPM: ${track.title} (${error})`)
+  }
+  findingBpm = false
+  const { bpm } = track
+  if (bpm) {
+    log(`BPM ${bpm}: ${track.title}`)
+    // A new song has its id once the save ahead of this in the queue is done.
+    queueStorage(async () => {
+      if (track.id !== undefined) await saveBpm(track.id, bpm)
+    }).catch((error) => log(`could not save BPM: ${track.title} (${error})`))
+  } else unknownBpm.add(track)
+  renderTempo()
+  // The song may have changed in the meantime.
+  void updateBpm()
+}
+
+audio.addEventListener('durationchange', () => void updateBpm())
+document.addEventListener('visibilitychange', () => void updateBpm())
 
 document.addEventListener('visibilitychange', () => log(document.hidden ? 'screen locked or app hidden' : 'app visible'))
 

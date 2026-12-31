@@ -3,6 +3,8 @@ export interface Track {
   id?: number
   artist: string
   title: string
+  /** Set once it has been read from the file's tags or worked out from its audio. */
+  bpm?: number
   blob: Blob
 }
 

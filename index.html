@@ -54,7 +54,10 @@
       <input id="seek" type="range" min="0" max="0" step="any" value="0" aria-label="Playback position" disabled />
       <p id="up-next"></p>
 
-      <h2><label for="tempo">Tempo <span id="tempo-value">0%</span></label></h2>
+      <div class="tempo-header">
+        <h2><label for="tempo">Tempo <span id="tempo-value">0%</span></label></h2>
+        <span id="bpm" class="muted"></span>
+      </div>
       <input id="tempo" type="range" min="-15" max="15" step="1" value="0" />
     </section>
 

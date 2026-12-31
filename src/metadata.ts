@@ -3,6 +3,7 @@ import { stripExtension } from './formats'
 export interface Tags {
   artist?: string
   title?: string
+  bpm?: number
 }
 
 const HEADER_BYTES = 10
@@ -34,7 +35,13 @@ function decodeText(b: Uint8Array): string | undefined {
   return values.map((v) => v.trim()).filter(Boolean).join(', ') || undefined
 }
 
-/** Reads artist and title from an ID3v2.2, v2.3 or v2.4 tag at the start of a file. */
+/** Taggers often write 0 when they do not know the BPM, so that counts as missing. */
+function parseBpm(text = ''): number | undefined {
+  const bpm = parseFloat(text.replace(',', '.'))
+  return bpm > 0 ? bpm : undefined
+}
+
+/** Reads artist, title and BPM from an ID3v2.2, v2.3 or v2.4 tag at the start of a file. */
 export function parseId3(bytes: Uint8Array): Tags {
   const tags: Tags = {}
   if (bytes.length < HEADER_BYTES || String.fromCharCode(...bytes.subarray(0, 3)) !== 'ID3') return tags
@@ -55,7 +62,7 @@ export function parseId3(bytes: Uint8Array): Tags {
     const id = String.fromCharCode(...body.subarray(pos, pos + idLength))
     const size = version === 4 ? syncsafe(body, pos + 4) : bigEndian(body, pos + idLength, idLength)
     const start = pos + frameHeader
-    const key = id === 'TPE1' || id === 'TP1' ? 'artist' : id === 'TIT2' || id === 'TT2' ? 'title' : null
+    const key = id === 'TPE1' || id === 'TP1' ? 'artist' : id === 'TIT2' || id === 'TT2' ? 'title' : id === 'TBPM' || id === 'TBP' ? 'bpm' : null
     if (key) {
       let data = body.subarray(start, start + size)
       if (version === 4) {
@@ -63,17 +70,20 @@ export function parseId3(bytes: Uint8Array): Tags {
         if (format & 0x01) data = data.subarray(4)
         if (format & 0x02) data = resync(data)
       }
-      tags[key] = decodeText(data)
+      if (key === 'bpm') {
+        const bpm = parseBpm(decodeText(data))
+        if (bpm) tags.bpm = bpm
+      } else tags[key] = decodeText(data)
     }
     pos = start + size
   }
   return tags
 }
 
-/** Reads artist and title from the body of a FLAC Vorbis comment block. */
+/** Reads artist, title and BPM from the body of a FLAC Vorbis comment block. */
 export function parseVorbisComment(bytes: Uint8Array): Tags {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const found: Record<string, string[]> = { ARTIST: [], TITLE: [] }
+  const found: Record<string, string[]> = { ARTIST: [], TITLE: [], BPM: [] }
   // Skip the vendor string and the comment count. Unlike the rest of FLAC, lengths here are little-endian.
   let pos = bytes.length < 4 ? bytes.length : 4 + view.getUint32(0, true) + 4
   while (pos + 4 <= bytes.length) {
@@ -89,11 +99,13 @@ export function parseVorbisComment(bytes: Uint8Array): Tags {
   const tags: Tags = {}
   if (found.ARTIST.length) tags.artist = found.ARTIST.join(', ')
   if (found.TITLE.length) tags.title = found.TITLE.join(', ')
+  const bpm = parseBpm(found.BPM[0])
+  if (bpm) tags.bpm = bpm
   return tags
 }
 
 /** Finds the tags in a FLAC stream, reading only block headers so that large cover art is skipped. */
-async function readFlacTags(file: File, offset: number): Promise<Tags> {
+async function readFlacTags(file: Blob, offset: number): Promise<Tags> {
   const read = async (at: number, length: number) => new Uint8Array(await file.slice(at, at + length).arrayBuffer())
   if (String.fromCharCode(...(await read(offset, 4))) !== 'fLaC') return {}
   let pos = offset + 4
@@ -118,8 +130,8 @@ export function tagsFromFilename(filename: string): Tags & { title: string } {
   return { artist: withoutNumber.slice(0, split).trim(), title: withoutNumber.slice(split + 3).trim() }
 }
 
-export async function readTags(file: File): Promise<{ artist: string; title: string }> {
-  const fallback = tagsFromFilename(file.name)
+/** Reads whatever ID3 or FLAC tags a file has. */
+export async function readFileTags(file: Blob): Promise<Tags> {
   let tags: Tags = {}
   try {
     const header = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer())
@@ -133,6 +145,12 @@ export async function readTags(file: File): Promise<{ artist: string; title: str
   } catch {
     // An unreadable tag should not stop the song from loading.
   }
+  return tags
+}
+
+export async function readTags(file: File): Promise<{ artist: string; title: string }> {
+  const fallback = tagsFromFilename(file.name)
+  const tags = await readFileTags(file)
   return {
     artist: tags.artist ?? fallback.artist ?? 'Unknown artist',
     // With a tagged artist but no tagged title, the filename is still the best title.
