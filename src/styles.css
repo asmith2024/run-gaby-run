@@ -54,7 +54,6 @@ li.dragging { position: relative; z-index: 1; opacity: .85; }
 .number { flex: none; min-width: 1.6rem; text-align: right; padding-right: .2rem; font-variant-numeric: tabular-nums; }
 li button { flex: none; width: 2.75rem; padding: 0; }
 li .track { flex: 1; min-width: 0; text-align: left; padding: .5rem .8rem; overflow-wrap: anywhere; }
-li .handle { font-size: 1.4rem; cursor: grab; touch-action: none; }
 li .remove { color: #ff9d94; }
 li button[aria-current] { outline: 2px solid #c8f169; }
 pre { white-space: pre-wrap; font-size: .8rem; background: #1d2125; padding: .7rem; border-radius: .6rem; height: 10rem; overflow-y: auto; }

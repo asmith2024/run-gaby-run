@@ -1,5 +1,8 @@
 /** Movement before a press counts as a drag rather than a click. */
 const DRAG_THRESHOLD = 5
+/** How long to hold a row on a touch screen before it can be dragged, and how far a finger may wobble meanwhile. */
+const HOLD_MS = 400
+const HOLD_WOBBLE = 10
 /** Dragging this close to the top or bottom of the screen scrolls the page. */
 const SCROLL_ZONE = 70
 const SCROLL_STEP = 8
@@ -10,17 +13,28 @@ export function dropIndex(middles: number[], from: number, middle: number): numb
 }
 
 /**
- * Lets a list row be dragged to a new place: from anywhere on it with a mouse, or by its
- * handle on a touch screen so that swiping the rest of the list still scrolls.
+ * Lets a list row be dragged to a new place. On a touch screen it must be held first, so that
+ * swiping the list still scrolls and tapping still clicks.
  */
 export function makeDraggable(
   row: HTMLElement,
-  handle: HTMLElement,
   { onStart, onEnd }: { onStart: () => void; onEnd: (from: number, to: number) => void },
 ): void {
+  /** True from when a touch has been held long enough until the next press. */
+  let held = false
+  const preventWhenHeld = (event: Event) => {
+    if (held && event.cancelable) event.preventDefault()
+  }
+  // Stop the page scrolling under a held row, and letting go from clicking it. Safari only
+  // respects these if they were there before the touch began.
+  row.addEventListener('touchmove', preventWhenHeld, { passive: false })
+  row.addEventListener('touchend', preventWhenHeld, { passive: false })
+  row.addEventListener('contextmenu', preventWhenHeld)
+
   row.addEventListener('pointerdown', (down) => {
     if (!down.isPrimary || down.button !== 0) return
-    if (down.pointerType !== 'mouse' && !handle.contains(down.target as Node)) return
+    held = false
+    const touch = down.pointerType !== 'mouse'
 
     const rows = [...row.parentElement!.children] as HTMLElement[]
     const from = rows.indexOf(row)
@@ -55,6 +69,7 @@ export function makeDraggable(
     }
 
     const finish = (target: number) => {
+      clearTimeout(holdTimer)
       listeners.abort()
       if (!dragging) return
       cancelAnimationFrame(frame)
@@ -70,10 +85,18 @@ export function makeDraggable(
     const move = (event: PointerEvent) => {
       if (event.pointerId !== down.pointerId) return
       pointerY = event.clientY
-      if (dragging || Math.abs(pointerY + scrollY - startY) < DRAG_THRESHOLD) return
+      if (dragging) return
+      const moved = Math.abs(pointerY + scrollY - startY)
+      if (!touch && moved >= DRAG_THRESHOLD) start()
+      // Moving before the hold is up is a swipe.
+      else if (touch && moved > HOLD_WOBBLE) finish(from)
+    }
+
+    const start = () => {
       // The list may have been redrawn since the press.
       if (!row.isConnected) return finish(from)
       dragging = true
+      held = touch
       const boxes = rows.map((other) => other.getBoundingClientRect())
       tops = boxes.map((box) => box.top + scrollY)
       heights = boxes.map((box) => box.height)
@@ -82,6 +105,7 @@ export function makeDraggable(
       tick()
     }
 
+    const holdTimer = touch ? setTimeout(start, HOLD_MS) : undefined
     document.addEventListener('pointermove', move, { signal })
     document.addEventListener('pointerup', (event) => {
       if (event.pointerId !== down.pointerId) return

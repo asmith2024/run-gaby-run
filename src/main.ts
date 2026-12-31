@@ -226,7 +226,7 @@ function moveTrack(playlist: Playlist, from: number, delta: number): void {
   void setTracks(playlist, moveItem(playlist.tracks, from, delta))
   // The list was redrawn, so put keyboard focus back on the song that moved.
   const row = $('playlists').querySelectorAll('ol')[playlists.indexOf(playlist)].children[from + delta]
-  row.querySelector<HTMLButtonElement>('.handle')!.focus()
+  row.querySelector<HTMLButtonElement>('.track')!.focus()
 }
 
 function trackRow(playlist: Playlist, track: Track, p: number, t: number): HTMLLIElement {
@@ -247,16 +247,15 @@ function trackRow(playlist: Playlist, track: Track, p: number, t: number): HTMLL
   remove.className = 'remove'
 
   const item = document.createElement('li')
-  const handle = trackButton('≡', `Move ${name}: drag, or use the up and down arrow keys`, () => {})
-  handle.className = 'handle'
-  handle.onkeydown = (event) => {
+  play.setAttribute('aria-description', 'Use the up and down arrow keys to move this song')
+  play.onkeydown = (event) => {
     const delta = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!delta) return
     event.preventDefault()
     moveTrack(playlist, t, delta)
   }
-  item.append(number, play, remove, handle)
-  makeDraggable(item, handle, {
+  item.append(number, play, remove)
+  makeDraggable(item, {
     onStart: () => (dragging = true),
     onEnd: (from, to) => {
       dragging = false
@@ -356,7 +355,6 @@ const SHIFT_RANGE = 0.25
 /** Slider range while a playlist is locked. It stays the same from song to song. */
 const LOCK_RANGE = [60, 220]
 
-const shiftButton = $<HTMLButtonElement>('shift')
 const lockButton = $<HTMLButtonElement>('lock')
 const bpmSlider = $<HTMLInputElement>('bpm-slider')
 
@@ -373,8 +371,6 @@ function renderBpm(): void {
   $('base-bpm').textContent = base ? String(Math.round(base)) : '–'
   $('adjusted-bpm').textContent = current && base ? String(Math.round(base * rateFor(current))) : '–'
 
-  shiftButton.disabled = !base || !!lockedBpm
-  shiftButton.setAttribute('aria-pressed', String(!!current?.shiftBpm))
   // A locked playlist can always be unlocked, whatever is playing.
   lockButton.disabled = !base && !lockedBpm
   lockButton.setAttribute('aria-pressed', String(!!lockedBpm))
@@ -385,7 +381,7 @@ function renderBpm(): void {
   const range = Math.round(middle * SHIFT_RANGE)
   const value = Math.round(lockedBpm ?? current?.shiftBpm ?? middle)
   const [min, max] = lockedBpm ? LOCK_RANGE : [middle - range, middle + range]
-  bpmSlider.disabled = !lockedBpm && !current?.shiftBpm
+  bpmSlider.disabled = !lockedBpm && !base
   bpmSlider.min = String(Math.min(min, value))
   bpmSlider.max = String(Math.max(max, value))
   bpmSlider.value = String(value)
@@ -405,26 +401,19 @@ function saveSong(track: Track): void {
   }).catch((error) => reportStorage(`Could not save the BPM of "${track.title}" on this device.`, error))
 }
 
-shiftButton.onclick = () => {
-  const { current } = player
-  if (!current?.bpm) return
-  current.shiftBpm = current.shiftBpm ? undefined : Math.round(current.bpm)
-  log(`shift ${current.shiftBpm ? 'on' : 'off'}: ${current.title}`)
-  refreshBpm()
-  saveSong(current)
-}
-
 /** What the slider is changing. The current song may have moved on by the time the slider is let go. */
 let adjusting: Track | Playlist | undefined
 
 bpmSlider.oninput = () => {
   const { current } = player
   const playlist = playlists[selected]
-  const target = playlist?.lockedBpm ? playlist : current?.shiftBpm ? current : undefined
+  const target = playlist?.lockedBpm ? playlist : current?.bpm ? current : undefined
   if (!target || (adjusting && adjusting !== target)) return
   adjusting = target
-  if ('tracks' in target) target.lockedBpm = Number(bpmSlider.value)
-  else target.shiftBpm = Number(bpmSlider.value)
+  const value = Number(bpmSlider.value)
+  if ('tracks' in target) target.lockedBpm = value
+  // Back in the middle, the song plays at its own BPM again.
+  else target.shiftBpm = value === Math.round(target.bpm!) ? undefined : value
   refreshBpm()
 }
 
@@ -437,7 +426,7 @@ bpmSlider.onchange = () => {
     log(`locked to ${target.lockedBpm} BPM: ${target.name}`)
     void save(target)
   } else {
-    log(`shift ${target.shiftBpm} BPM: ${target.title}`)
+    log(`${target.shiftBpm ? `set to ${target.shiftBpm} BPM` : 'back to its own BPM'}: ${target.title}`)
     saveSong(target)
   }
 }
