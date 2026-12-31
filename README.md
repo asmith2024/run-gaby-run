@@ -6,13 +6,16 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 
 ## Features
 
-- Plays MP3s chosen from your device, sorted by filename. They are not uploaded anywhere.
+- Has three tabs: **Player**, **Playlists** and **Logs**.
+- Builds playlists from MP3s on your device, sorted by filename. They are not uploaded anywhere.
+- Shows the artist and title from each file's ID3 tags, or from the filename (`Artist - Title.mp3`) if it has none.
+- Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Adjusts tempo from -15% to +15% with pitch preserved.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
-- Keeps an on-page event log that survives the page being closed.
+- Keeps an event log that survives the page being closed.
 
-Songs are not saved, so you need to choose them again after a reload.
+Playlists and copies of their songs are saved in the browser on that device, and stay there until you delete them in the **Playlists** tab. Deleting a playlist does not affect your original files. Clearing the browser's site data removes them, and the browser may also do so if the site goes unused or space runs low. A Home Screen app on iPhone has its own storage, so add your playlists there rather than in Safari.
 
 ## Getting started
 
@@ -34,21 +37,37 @@ Then open the URL that Vite prints.
 
 On Windows, if `npm test` fails with `Cannot read properties of undefined (reading 'config')`, check your terminal's current path. Vitest can fail when the drive letter is lowercase (`c:\`); `cd` to the same folder with an uppercase `C:\` and try again.
 
+## Running with Docker
+
+To test the production build locally without installing Node.js, use [Docker](https://docs.docker.com/get-started/get-docker/):
+
+```sh
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. This runs the same install, test and build steps as the deploy workflow, then serves the result with nginx. Run the command again after changing the code; there is no live reload.
+
+Press Ctrl+C to stop it, and run `docker compose down` to remove the container. If port 8080 is taken, change the first number under `ports` in `compose.yaml`.
+
+To test from a phone on the same Wi-Fi, open `http://<your computer's IP address>:8080`. Your firewall may ask you to allow the connection.
+
 ## Testing on an iPhone
 
 1. Open the deployed site in Safari. To use the development server instead, run `npm run dev -- --host` and open the network URL it prints, with the phone on the same Wi-Fi.
-2. Optionally, use Share > Add to Home Screen and open it from there. The page shows whether it is running as a browser tab or a Home Screen app.
-3. Choose some MP3s and press **Play**.
-4. Press **Jump to last 20 seconds**, then lock the phone to check that the next song starts.
-5. Unlock it and read the log. Events that happened while the page was hidden are marked `[hidden]`.
+2. Optionally, use Share > Add to Home Screen and open it from there. The **Logs** tab shows whether it is running as a browser tab or a Home Screen app.
+3. In the **Playlists** tab, choose some MP3s. Then press play in the **Player** tab.
+4. Drag the playback slider close to the end, then lock the phone to check that the next song starts.
+5. Unlock it and read the **Logs** tab. Events that happened while the page was hidden are marked `[hidden]`.
 
 ## How it works
 
 The app is plain TypeScript built with Vite, with no runtime dependencies.
 
 - `src/player.ts`: playlist, playback, tempo and lock-screen controls
-- `src/main.ts`: connects the page to the player and writes the log
-- `src/player.test.ts`: tests for moving through the playlist
+- `src/metadata.ts`: reads artist and title from ID3 tags or the filename
+- `src/storage.ts`: saves playlists and songs in IndexedDB
+- `src/main.ts`: tabs, playlists, the page's controls and the log
+- `src/*.test.ts`: unit tests
 
 Two choices in the player are deliberate:
 

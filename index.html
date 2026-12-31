@@ -9,29 +9,71 @@
     <title>Run Gaby Run</title>
   </head>
   <body>
-    <h1>Playback test</h1>
-    <p class="muted">Running as: <span id="mode"></span></p>
-    <p><label>Choose MP3s: <input id="files" type="file" accept=".mp3,audio/mpeg" multiple /></label></p>
-
-    <p id="now"></p>
-    <p class="muted">Next: <span id="next"></span></p>
-    <div class="controls">
-      <button id="back">Back</button>
-      <button id="play">Play</button>
-      <button id="stop">Stop</button>
-      <button id="forward">Next</button>
+    <h1>Run Gaby Run</h1>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button id="tab-player" role="tab" aria-controls="panel-player" aria-selected="true">Player</button>
+      <button id="tab-playlists" role="tab" aria-controls="panel-playlists" aria-selected="false" tabindex="-1">Playlists</button>
+      <button id="tab-logs" role="tab" aria-controls="panel-logs" aria-selected="false" tabindex="-1">Logs</button>
     </div>
-    <button id="near-end" class="wide">Jump to last 20 seconds</button>
 
-    <h2><label for="tempo">Tempo <span id="tempo-value">0%</span></label></h2>
-    <input id="tempo" type="range" min="-15" max="15" step="1" value="0" />
+    <section id="panel-player" role="tabpanel" aria-labelledby="tab-player">
+      <label class="muted" for="playlist-select">Playlist</label>
+      <select id="playlist-select" disabled></select>
 
-    <h2>Playlist</h2>
-    <ol id="playlist"></ol>
+      <p id="artist" class="muted"></p>
+      <p id="now"></p>
 
-    <h2>Log (newest first)</h2>
-    <pre id="log"></pre>
-    <button id="clear" class="wide">Clear log</button>
+      <div class="controls">
+        <button id="back" aria-label="Back" title="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.5v14H5zM20 5v14L9 12z" /></svg>
+        </button>
+        <button id="skip-back" aria-label="Skip back 10 seconds" title="Skip back 10 seconds">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
+            <text x="12" y="15.8">10</text>
+          </svg>
+        </button>
+        <button id="play" aria-label="Play" title="Play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-glyph" /></svg>
+        </button>
+        <button id="stop" aria-label="Stop" title="Stop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg>
+        </button>
+        <button id="skip-ahead" aria-label="Skip ahead 10 seconds" title="Skip ahead 10 seconds">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" />
+            <text x="12" y="15.8">10</text>
+          </svg>
+        </button>
+        <button id="forward" aria-label="Next" title="Next">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 5H19v14h-2.5zM4 5v14l11-7z" /></svg>
+        </button>
+      </div>
+
+      <p id="time" class="muted">0:00 / 0:00</p>
+      <input id="seek" type="range" min="0" max="0" step="any" value="0" aria-label="Playback position" disabled />
+      <p id="up-next"></p>
+
+      <h2><label for="tempo">Tempo <span id="tempo-value">0%</span></label></h2>
+      <input id="tempo" type="range" min="-15" max="15" step="1" value="0" />
+    </section>
+
+    <section id="panel-playlists" role="tabpanel" aria-labelledby="tab-playlists" hidden>
+      <h2>Add a playlist</h2>
+      <label class="muted" for="playlist-name">Name (optional)</label>
+      <input id="playlist-name" type="text" autocomplete="off" />
+      <p><label>Choose MP3s: <input id="files" type="file" accept=".mp3,audio/mpeg" multiple disabled /></label></p>
+      <p id="storage-message" role="alert"></p>
+      <div id="playlists"></div>
+    </section>
+
+    <section id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
+      <p class="muted">Running as: <span id="mode"></span></p>
+      <h2>Log (newest first)</h2>
+      <pre id="log"></pre>
+      <button id="clear" class="wide">Clear log</button>
+    </section>
+
     <audio id="audio" preload="auto"></audio>
     <script type="module" src="/src/main.ts"></script>
   </body>

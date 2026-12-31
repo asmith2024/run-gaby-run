@@ -1,4 +1,5 @@
 export interface Track {
+  artist: string
   title: string
   blob: Blob
 }
@@ -8,6 +9,17 @@ export function stepIndex(current: number, delta: number, length: number): numbe
   const next = current + delta
   return next >= 0 && next < length ? next : null
 }
+
+/** Formats seconds as m:ss, or h:mm:ss from an hour up. Unknown durations show as 0:00. */
+export function formatTime(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
+/** Seeking stops just short of the end, so a paused track is never marked as ended. */
+const END_MARGIN_SECONDS = 0.1
 
 /** Previous restarts the current track once it is this far in, like most players. */
 const RESTART_AFTER_SECONDS = 3
@@ -73,6 +85,16 @@ export class Player {
     this.onChange()
   }
 
+  seek(seconds: number): void {
+    const { duration } = this.audio
+    if (!Number.isFinite(duration)) return
+    this.audio.currentTime = Math.max(0, Math.min(seconds, duration - END_MARGIN_SECONDS))
+  }
+
+  skip(seconds: number): void {
+    this.seek(this.audio.currentTime + seconds)
+  }
+
   playAt(index: number): void {
     this.select(index)
     this.play()
@@ -101,8 +123,13 @@ export class Player {
       this.audio.src = this.url
       this.applyRate()
       if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: 'Run Gaby Run' })
+        navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.artist })
       }
+    } else {
+      this.url = null
+      this.audio.removeAttribute('src')
+      this.audio.load()
+      if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
     }
     if (oldUrl) URL.revokeObjectURL(oldUrl)
     this.onChange()
