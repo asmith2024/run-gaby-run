@@ -4,6 +4,8 @@ export interface Tags {
 }
 
 const HEADER_BYTES = 10
+const FLAC_BLOCK_HEADER_BYTES = 4
+const FLAC_VORBIS_COMMENT = 4
 
 /** ID3 "syncsafe" integer: four bytes carrying seven bits each. */
 function syncsafe(b: Uint8Array, at: number): number {
@@ -66,9 +68,48 @@ export function parseId3(bytes: Uint8Array): Tags {
   return tags
 }
 
-/** Fallback for untagged files: understands "01 - Artist - Title.mp3" and "Artist - Title.mp3". */
+/** Reads artist and title from the body of a FLAC Vorbis comment block. */
+export function parseVorbisComment(bytes: Uint8Array): Tags {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const found: Record<string, string[]> = { ARTIST: [], TITLE: [] }
+  // Skip the vendor string and the comment count. Unlike the rest of FLAC, lengths here are little-endian.
+  let pos = bytes.length < 4 ? bytes.length : 4 + view.getUint32(0, true) + 4
+  while (pos + 4 <= bytes.length) {
+    const start = pos + 4
+    const end = start + view.getUint32(pos, true)
+    if (end > bytes.length) break
+    const comment = new TextDecoder().decode(bytes.subarray(start, end))
+    const split = comment.indexOf('=')
+    const value = comment.slice(split + 1).trim()
+    if (split > 0 && value) found[comment.slice(0, split).toUpperCase()]?.push(value)
+    pos = end
+  }
+  const tags: Tags = {}
+  if (found.ARTIST.length) tags.artist = found.ARTIST.join(', ')
+  if (found.TITLE.length) tags.title = found.TITLE.join(', ')
+  return tags
+}
+
+/** Finds the tags in a FLAC stream, reading only block headers so that large cover art is skipped. */
+async function readFlacTags(file: File, offset: number): Promise<Tags> {
+  const read = async (at: number, length: number) => new Uint8Array(await file.slice(at, at + length).arrayBuffer())
+  if (String.fromCharCode(...(await read(offset, 4))) !== 'fLaC') return {}
+  let pos = offset + 4
+  while (true) {
+    const header = await read(pos, FLAC_BLOCK_HEADER_BYTES)
+    if (header.length < FLAC_BLOCK_HEADER_BYTES) return {}
+    const length = bigEndian(header, 1, 3)
+    pos += FLAC_BLOCK_HEADER_BYTES
+    if ((header[0] & 0x7f) === FLAC_VORBIS_COMMENT) return parseVorbisComment(await read(pos, length))
+    // The top bit marks the last block before the audio.
+    if (header[0] & 0x80) return {}
+    pos += length
+  }
+}
+
+/** Fallback for untagged files: understands "01 - Artist - Title.mp3" and "Artist - Title.flac". */
 export function tagsFromFilename(filename: string): Tags & { title: string } {
-  const name = filename.replace(/\.mp3$/i, '')
+  const name = filename.replace(/\.(mp3|flac)$/i, '')
   const withoutNumber = name.replace(/^\d{1,3}\s*[-._]\s*/, '') || name
   const split = withoutNumber.indexOf(' - ')
   if (split < 1) return { title: withoutNumber }
@@ -80,9 +121,13 @@ export async function readTags(file: File): Promise<{ artist: string; title: str
   let tags: Tags = {}
   try {
     const header = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer())
-    if (header.length === HEADER_BYTES) {
-      tags = parseId3(new Uint8Array(await file.slice(0, HEADER_BYTES + syncsafe(header, 6)).arrayBuffer()))
+    let audioStart = 0
+    if (header.length === HEADER_BYTES && String.fromCharCode(...header.subarray(0, 3)) === 'ID3') {
+      audioStart = HEADER_BYTES + syncsafe(header, 6)
+      tags = parseId3(new Uint8Array(await file.slice(0, audioStart).arrayBuffer()))
     }
+    // Some taggers put an ID3 tag in front of a FLAC stream; FLAC's own tags win.
+    tags = { ...tags, ...(await readFlacTags(file, audioStart)) }
   } catch {
     // An unreadable tag should not stop the song from loading.
   }

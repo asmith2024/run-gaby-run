@@ -85,7 +85,7 @@ function unusedName(): string {
 }
 
 async function removePlaylist(playlist: Playlist): Promise<void> {
-  if (!confirm(`Delete "${playlist.name}"? Your original MP3 files are not affected.`)) return
+  if (!confirm(`Delete "${playlist.name}"? Your original files are not affected.`)) return
   try {
     if (playlist.id !== undefined) await deletePlaylist(playlist.id)
   } catch (error) {

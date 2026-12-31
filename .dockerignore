@@ -3,4 +3,5 @@
 node_modules
 dist
 *.mp3
+*.flac
 *.md

@@ -1,21 +1,21 @@
 # Run Gaby Run
 
-A small web music player for running: it plays your own MP3s as a playlist and lets you change the tempo without changing the pitch.
+A small web music player for running: it plays your own MP3 and FLAC files as a playlist and lets you change the tempo without changing the pitch.
 
 It is currently a **playback test page** for checking how audio behaves on an iPhone, especially with the screen locked or when opened from the Home Screen.
 
 ## Features
 
 - Has three tabs: **Player**, **Playlists** and **Logs**.
-- Builds playlists from MP3s on your device, sorted by filename. They are not uploaded anywhere.
-- Shows the artist and title from each file's ID3 tags, or from the filename (`Artist - Title.mp3`) if it has none.
+- Builds playlists from MP3 and FLAC files on your device, sorted by filename. They are not uploaded anywhere.
+- Shows the artist and title from each file's tags (ID3 or FLAC Vorbis comments), or from the filename (`Artist - Title.mp3`) if it has none.
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Adjusts tempo from -15% to +15% with pitch preserved.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
 - Keeps an event log that survives the page being closed.
 
-Playlists and copies of their songs are saved in the browser on that device, and stay there until you delete them in the **Playlists** tab. Deleting a playlist does not affect your original files. Clearing the browser's site data removes them, and the browser may also do so if the site goes unused or space runs low. A Home Screen app on iPhone has its own storage, so add your playlists there rather than in Safari.
+Playlists and copies of their songs are saved in the browser on that device, and stay there until you delete them in the **Playlists** tab. Deleting a playlist does not affect your original files. Clearing the browser's site data removes them, and the browser may also do so if the site goes unused or space runs low. FLAC files are usually several times larger than MP3s, so they fill that space sooner. A Home Screen app on iPhone has its own storage, so add your playlists there rather than in Safari.
 
 ## Getting started
 
@@ -55,7 +55,7 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 
 1. Open the deployed site in Safari. To use the development server instead, run `npm run dev -- --host` and open the network URL it prints, with the phone on the same Wi-Fi.
 2. Optionally, use Share > Add to Home Screen and open it from there. The **Logs** tab shows whether it is running as a browser tab or a Home Screen app.
-3. In the **Playlists** tab, choose some MP3s. Then press play in the **Player** tab.
+3. In the **Playlists** tab, choose some MP3 or FLAC files. Then press play in the **Player** tab.
 4. Drag the playback slider close to the end, then lock the phone to check that the next song starts.
 5. Unlock it and read the **Logs** tab. Events that happened while the page was hidden are marked `[hidden]`.
 
@@ -64,7 +64,7 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 The app is plain TypeScript built with Vite, with no runtime dependencies.
 
 - `src/player.ts`: playlist, playback, tempo and lock-screen controls
-- `src/metadata.ts`: reads artist and title from ID3 tags or the filename
+- `src/metadata.ts`: reads artist and title from ID3 tags, FLAC tags or the filename
 - `src/storage.ts`: saves playlists and songs in IndexedDB
 - `src/main.ts`: tabs, playlists, the page's controls and the log
 - `src/*.test.ts`: unit tests
