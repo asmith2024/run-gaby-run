@@ -56,9 +56,10 @@
 
       <div class="bpm-row">
         <h2><label for="bpm-slider">BPM</label></h2>
-        <p id="bpm" class="muted"><span id="base-bpm"></span><span id="adjusted-bpm"></span></p>
+        <p class="bpm"><span id="base-label" class="muted">Base</span> <strong id="base-bpm">–</strong></p>
+        <p class="bpm"><span class="muted">Adjusted</span> <strong id="adjusted-bpm">–</strong></p>
         <button id="shift" aria-pressed="false" title="Change this song's BPM" disabled>Shift</button>
-        <button id="lock" aria-pressed="false" title="Match every song in the playlist to this BPM" disabled>Lock</button>
+        <button id="lock" aria-pressed="false" title="Match every song in the playlist to this BPM" disabled>Lock <span id="locked-bpm"></span></button>
       </div>
       <input id="bpm-slider" type="range" min="0" max="0" step="1" value="0" disabled />
     </section>

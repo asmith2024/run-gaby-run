@@ -14,7 +14,7 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Finds each song's BPM in the background after you add it, from the file's BPM tag or, if it has none, by estimating it from the audio. Estimates can be wrong, sometimes half or double. Untagged files over 15 minutes are not estimated.
 - **Shift** changes the BPM of the current song, by up to 25% either way, with pitch preserved. It is saved for that song in that playlist.
-- **Lock** matches every song in the playlist to the current BPM, including songs added later, until you turn it off. Each song plays at that BPM, or at half or double it if that changes the song less. Songs with no known BPM play at normal speed.
+- **Lock** matches every song in the playlist to the current BPM, including songs added later, until you turn it off. Moving the slider while locked changes the BPM for the whole playlist. Each song plays at that BPM, or at half or double it if that changes the song less. Songs with no known BPM play at normal speed.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
 - Keeps an event log that survives the page being closed.

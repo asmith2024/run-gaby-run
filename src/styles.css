@@ -15,10 +15,18 @@ p { margin: .4rem 0; }
 #time { margin: 1rem 0 0; text-align: right; font-variant-numeric: tabular-nums; }
 .bpm-row { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .5rem; }
 .bpm-row h2 { margin: 0; }
-.bpm-row button { min-height: 2.75rem; padding: 0 .9rem; }
+.bpm-row button { min-height: 3.25rem; padding: 0 .8rem; }
 .bpm-row button[aria-pressed='true'] { background: #c8f169; color: #14171a; }
-#bpm { flex: 1; margin: 0; font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
-#bpm span { display: block; }
+.bpm { flex: 1; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.bpm span { display: block; font-size: .8rem; }
+.bpm strong { display: block; font-size: 2.1rem; line-height: 1.1; }
+@media (max-width: 359px) {
+  .bpm-row { gap: .3rem; }
+  .bpm-row button { padding: 0 .5rem; }
+  .bpm strong { font-size: 1.7rem; }
+}
+#locked-bpm { display: block; font-size: .8rem; font-weight: 650; }
+#locked-bpm:empty { display: none; }
 #up-next { overflow-wrap: anywhere; }
 .controls { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; margin: 1rem 0; }
 .controls button { display: grid; place-items: center; padding: 0; }

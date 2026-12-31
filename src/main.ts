@@ -348,6 +348,8 @@ $('clear').onclick = () => {
 
 /** How far a song can be shifted either way, as a share of its own BPM. */
 const SHIFT_RANGE = 0.25
+/** Slider range while a playlist is locked. It stays the same from song to song. */
+const LOCK_RANGE = [60, 220]
 
 const shiftButton = $<HTMLButtonElement>('shift')
 const lockButton = $<HTMLButtonElement>('lock')
@@ -360,25 +362,29 @@ function renderBpm(): void {
   const { current } = player
   const base = current?.bpm
   const lockedBpm = playlists[selected]?.lockedBpm
-  let status = ''
-  if (base) status = `Base ${Math.round(base)}`
-  else if (current) status = base === null || failedBpm.has(current) ? 'BPM unknown' : 'Finding BPM…'
-  $('base-bpm').textContent = status
-  $('adjusted-bpm').textContent = current && base ? `Adjusted ${Math.round(base * playbackRate(current, lockedBpm))}` : ''
+  let label = 'Base'
+  if (current && !base) label = base === null || failedBpm.has(current) ? 'Unknown' : 'Finding…'
+  $('base-label').textContent = label
+  $('base-bpm').textContent = base ? String(Math.round(base)) : '–'
+  $('adjusted-bpm').textContent = current && base ? String(Math.round(base * playbackRate(current, lockedBpm))) : '–'
 
   shiftButton.disabled = !base || !!lockedBpm
   shiftButton.setAttribute('aria-pressed', String(!!current?.shiftBpm))
   // A locked playlist can always be unlocked, whatever is playing.
   lockButton.disabled = !base && !lockedBpm
   lockButton.setAttribute('aria-pressed', String(!!lockedBpm))
+  // Shown because the current song may be playing at half or double it.
+  $('locked-bpm').textContent = lockedBpm ? String(Math.round(lockedBpm)) : ''
 
-  const middle = Math.round(lockedBpm ?? base ?? 0)
+  const middle = Math.round(base ?? 0)
   const range = Math.round(middle * SHIFT_RANGE)
-  bpmSlider.disabled = !base || !current?.shiftBpm || !!lockedBpm
-  bpmSlider.min = String(middle - range)
-  bpmSlider.max = String(middle + range)
-  bpmSlider.value = String(lockedBpm ? middle : (current?.shiftBpm ?? middle))
-  bpmSlider.setAttribute('aria-valuetext', middle ? `${bpmSlider.value} BPM` : 'Unknown')
+  const value = Math.round(lockedBpm ?? current?.shiftBpm ?? middle)
+  const [min, max] = lockedBpm ? LOCK_RANGE : [middle - range, middle + range]
+  bpmSlider.disabled = !lockedBpm && !current?.shiftBpm
+  bpmSlider.min = String(Math.min(min, value))
+  bpmSlider.max = String(Math.max(max, value))
+  bpmSlider.value = String(value)
+  bpmSlider.setAttribute('aria-valuetext', value ? `${value} BPM` : 'Unknown')
 }
 
 function refreshBpm(): void {
@@ -403,25 +409,32 @@ shiftButton.onclick = () => {
   saveSong(current)
 }
 
-/** Song being shifted, which may no longer be the current one when the slider is let go. */
-let shifting: Track | undefined
+/** What the slider is changing. The current song may have moved on by the time the slider is let go. */
+let adjusting: Track | Playlist | undefined
 
 bpmSlider.oninput = () => {
   const { current } = player
-  if (shifting && shifting !== current) return
-  if (!current?.shiftBpm || playlists[selected]?.lockedBpm) return
-  shifting = current
-  current.shiftBpm = Number(bpmSlider.value)
+  const playlist = playlists[selected]
+  const target = playlist?.lockedBpm ? playlist : current?.shiftBpm ? current : undefined
+  if (!target || (adjusting && adjusting !== target)) return
+  adjusting = target
+  if ('tracks' in target) target.lockedBpm = Number(bpmSlider.value)
+  else target.shiftBpm = Number(bpmSlider.value)
   refreshBpm()
 }
 
 bpmSlider.onchange = () => {
-  if (shifting) {
-    log(`shift ${shifting.shiftBpm} BPM: ${shifting.title}`)
-    saveSong(shifting)
-  }
-  shifting = undefined
+  const target = adjusting
+  adjusting = undefined
   renderBpm()
+  if (!target) return
+  if ('tracks' in target) {
+    log(`locked to ${target.lockedBpm} BPM: ${target.name}`)
+    void save(target)
+  } else {
+    log(`shift ${target.shiftBpm} BPM: ${target.title}`)
+    saveSong(target)
+  }
 }
 
 lockButton.onclick = () => {
