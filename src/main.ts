@@ -1,10 +1,10 @@
 import './styles.css'
-import { findBpm } from './bpm'
+import { findBpm, playbackRate } from './bpm'
 import { makeDraggable } from './drag'
 import { acceptedFormats } from './formats'
 import { readTags } from './metadata'
 import { formatTime, moveItem, Player, type Track } from './player'
-import { deletePlaylist, loadPlaylists, saveBpm, savePlaylist, type Playlist } from './storage'
+import { deletePlaylist, loadPlaylists, savePlaylist, updateSong, type Playlist } from './storage'
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T
 
@@ -55,7 +55,9 @@ const playlists: Playlist[] = []
 let selected = -1
 const playlistSelect = $<HTMLSelectElement>('playlist-select')
 
-const player = new Player($<HTMLAudioElement>('audio'), render, log)
+const player = new Player($<HTMLAudioElement>('audio'), render, log, (track) =>
+  playbackRate(track, playlists[selected]?.lockedBpm),
+)
 const { audio } = player
 
 /** Loads a playlist from its first song, carrying on playing if music was playing. */
@@ -308,8 +310,8 @@ function render(): void {
 
   renderPlaylists()
   renderProgress()
-  renderTempo()
-  void updateBpm()
+  renderBpm()
+  void findMissingBpms()
 }
 
 const seek = $<HTMLInputElement>('seek')
@@ -342,57 +344,130 @@ $('clear').onclick = () => {
   localStorage.removeItem(LOG_KEY)
 }
 
-const tempo = $<HTMLInputElement>('tempo')
-tempo.oninput = () => {
-  player.setRate(1 + Number(tempo.value) / 100)
-  renderTempo()
-}
-tempo.onchange = () => log(`tempo ${tempo.value}%`)
+// BPM
 
-/** Songs whose BPM could not be found, so that they are not tried again until the page is reopened. */
-const unknownBpm = new WeakSet<Track>()
+/** How far a song can be shifted either way, as a share of its own BPM. */
+const SHIFT_RANGE = 0.25
 
-function renderTempo(): void {
-  const percent = Number(tempo.value)
-  $('tempo-value').textContent = `${percent > 0 ? '+' : ''}${percent}%`
+const shiftButton = $<HTMLButtonElement>('shift')
+const lockButton = $<HTMLButtonElement>('lock')
+const bpmSlider = $<HTMLInputElement>('bpm-slider')
+
+/** Songs whose BPM could not be checked. They are skipped until the page is reopened or they are played. */
+const failedBpm = new WeakSet<Track>()
+
+function renderBpm(): void {
   const { current } = player
-  let text = ''
-  if (current?.bpm) {
-    text = `Base ${Math.round(current.bpm)} · Adjusted ${Math.round(current.bpm * (1 + percent / 100))} BPM`
-  } else if (current) text = unknownBpm.has(current) ? 'BPM unknown' : 'Finding BPM…'
-  $('bpm').textContent = text
+  const base = current?.bpm
+  const lockedBpm = playlists[selected]?.lockedBpm
+  let status = ''
+  if (base) status = `Base ${Math.round(base)}`
+  else if (current) status = base === null || failedBpm.has(current) ? 'BPM unknown' : 'Finding BPM…'
+  $('base-bpm').textContent = status
+  $('adjusted-bpm').textContent = current && base ? `Adjusted ${Math.round(base * playbackRate(current, lockedBpm))}` : ''
+
+  shiftButton.disabled = !base || !!lockedBpm
+  shiftButton.setAttribute('aria-pressed', String(!!current?.shiftBpm))
+  // A locked playlist can always be unlocked, whatever is playing.
+  lockButton.disabled = !base && !lockedBpm
+  lockButton.setAttribute('aria-pressed', String(!!lockedBpm))
+
+  const middle = Math.round(lockedBpm ?? base ?? 0)
+  const range = Math.round(middle * SHIFT_RANGE)
+  bpmSlider.disabled = !base || !current?.shiftBpm || !!lockedBpm
+  bpmSlider.min = String(middle - range)
+  bpmSlider.max = String(middle + range)
+  bpmSlider.value = String(lockedBpm ? middle : (current?.shiftBpm ?? middle))
+  bpmSlider.setAttribute('aria-valuetext', middle ? `${bpmSlider.value} BPM` : 'Unknown')
 }
 
-let findingBpm = false
+function refreshBpm(): void {
+  player.refreshRate()
+  renderBpm()
+}
 
-/** Finds the current song's BPM if it is not known yet. Songs are decoded one at a time to limit memory use. */
-async function updateBpm(): Promise<void> {
-  const track = player.current
-  // Waits until the page is visible, so that decoding cannot disturb playback on a locked phone.
-  if (!track || track.bpm || unknownBpm.has(track) || findingBpm || document.hidden) return
-  if (!Number.isFinite(audio.duration)) return
-  findingBpm = true
-  try {
-    track.bpm = await findBpm(track.blob, audio.duration)
-  } catch (error) {
-    log(`could not find BPM: ${track.title} (${error})`)
-  }
-  findingBpm = false
-  const { bpm } = track
-  if (bpm) {
-    log(`BPM ${bpm}: ${track.title}`)
+/** Saves a song's BPM details on the device. */
+function saveSong(track: Track): void {
+  queueStorage(async () => {
     // A new song has its id once the save ahead of this in the queue is done.
-    queueStorage(async () => {
-      if (track.id !== undefined) await saveBpm(track.id, bpm)
-    }).catch((error) => log(`could not save BPM: ${track.title} (${error})`))
-  } else unknownBpm.add(track)
-  renderTempo()
-  // The song may have changed in the meantime.
-  void updateBpm()
+    if (track.id !== undefined) await updateSong(track.id, { bpm: track.bpm, shiftBpm: track.shiftBpm })
+  }).catch((error) => reportStorage(`Could not save the BPM of "${track.title}" on this device.`, error))
 }
 
-audio.addEventListener('durationchange', () => void updateBpm())
-document.addEventListener('visibilitychange', () => void updateBpm())
+shiftButton.onclick = () => {
+  const { current } = player
+  if (!current?.bpm) return
+  current.shiftBpm = current.shiftBpm ? undefined : Math.round(current.bpm)
+  log(`shift ${current.shiftBpm ? 'on' : 'off'}: ${current.title}`)
+  refreshBpm()
+  saveSong(current)
+}
+
+/** Song being shifted, which may no longer be the current one when the slider is let go. */
+let shifting: Track | undefined
+
+bpmSlider.oninput = () => {
+  const { current } = player
+  if (shifting && shifting !== current) return
+  if (!current?.shiftBpm || playlists[selected]?.lockedBpm) return
+  shifting = current
+  current.shiftBpm = Number(bpmSlider.value)
+  refreshBpm()
+}
+
+bpmSlider.onchange = () => {
+  if (shifting) {
+    log(`shift ${shifting.shiftBpm} BPM: ${shifting.title}`)
+    saveSong(shifting)
+  }
+  shifting = undefined
+  renderBpm()
+}
+
+lockButton.onclick = () => {
+  const playlist = playlists[selected]
+  const { current } = player
+  if (!playlist) return
+  playlist.lockedBpm = playlist.lockedBpm ? undefined : (current?.bpm && (current.shiftBpm ?? current.bpm)) || undefined
+  log(`${playlist.lockedBpm ? `locked to ${playlist.lockedBpm} BPM` : 'unlocked'}: ${playlist.name}`)
+  refreshBpm()
+  void save(playlist)
+}
+
+let findingBpms = false
+
+/** Finds any BPMs still missing, starting with the current song. Decodes one song at a time to limit memory use. */
+async function findMissingBpms(): Promise<void> {
+  if (findingBpms) return
+  findingBpms = true
+  // Waits while the page is hidden, so that decoding cannot disturb playback on a locked phone.
+  while (!document.hidden) {
+    const { current } = player
+    const tracks = [...(current ? [current] : []), ...player.tracks, ...playlists.flatMap((p) => p.tracks)]
+    const track = tracks.find((t) => t.bpm === undefined && !failedBpm.has(t))
+    if (!track) break
+    try {
+      const seconds = track === current && Number.isFinite(audio.duration) ? audio.duration : undefined
+      track.bpm = await findBpm(track.blob, seconds)
+      log(`BPM ${track.bpm ?? 'unknown'}: ${track.title}`)
+      saveSong(track)
+    } catch (error) {
+      failedBpm.add(track)
+      log(`could not find BPM: ${track.title} (${error})`)
+    }
+    if (track === player.current) refreshBpm()
+  }
+  findingBpms = false
+}
+
+// Some phones only read a song's length once it is played, so that is worth another try.
+audio.addEventListener('durationchange', () => {
+  if (player.current && Number.isFinite(audio.duration) && failedBpm.delete(player.current)) {
+    renderBpm()
+    void findMissingBpms()
+  }
+})
+document.addEventListener('visibilitychange', () => void findMissingBpms())
 
 document.addEventListener('visibilitychange', () => log(document.hidden ? 'screen locked or app hidden' : 'app visible'))
 

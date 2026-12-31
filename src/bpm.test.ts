@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectBpm } from './bpm'
+import { detectBpm, lockRate, playbackRate } from './bpm'
 
 const RATE = 22050
 
@@ -25,5 +25,27 @@ describe('detectBpm', () => {
     expect(detectBpm(new Float32Array(RATE * 40).map((_, i) => Math.sin(i / 10)), RATE)).toBeUndefined()
     expect(detectBpm(drums(120, 2), RATE)).toBeUndefined()
     expect(detectBpm(new Float32Array(0), RATE)).toBeUndefined()
+  })
+})
+
+describe('lockRate', () => {
+  it('matches the target, or half or double it, with the smallest change', () => {
+    expect(lockRate(160, 170)).toBeCloseTo(170 / 160)
+    expect(lockRate(88, 170)).toBeCloseTo(85 / 88)
+    expect(lockRate(170, 80)).toBeCloseTo(160 / 170)
+    expect(lockRate(120, 170)).toBeCloseTo(85 / 120)
+  })
+})
+
+describe('playbackRate', () => {
+  it('uses the lock, then the shift, then normal speed', () => {
+    expect(playbackRate({ bpm: 100 })).toBe(1)
+    expect(playbackRate({ bpm: 100, shiftBpm: 110 })).toBeCloseTo(1.1)
+    expect(playbackRate({ bpm: 100, shiftBpm: 110 }, 90)).toBeCloseTo(0.9)
+  })
+
+  it('leaves songs without a known BPM alone', () => {
+    expect(playbackRate({}, 170)).toBe(1)
+    expect(playbackRate({ bpm: null }, 170)).toBe(1)
   })
 })

@@ -3,8 +3,10 @@ export interface Track {
   id?: number
   artist: string
   title: string
-  /** Set once it has been read from the file's tags or worked out from its audio. */
-  bpm?: number
+  /** From the file's tags or worked out from its audio. Null when neither gave an answer; unset until then. */
+  bpm?: number | null
+  /** BPM chosen for this song, if it should not play at its own. */
+  shiftBpm?: number
   blob: Blob
 }
 
@@ -42,13 +44,13 @@ const RESTART_AFTER_SECONDS = 3
 export class Player {
   tracks: Track[] = []
   index = 0
-  private rate = 1
   private url: string | null = null
 
   constructor(
     readonly audio: HTMLAudioElement,
     private readonly onChange: () => void,
     private readonly log: (message: string) => void,
+    private readonly rateFor: (track: Track) => number,
   ) {
     audio.addEventListener('ended', () => {
       this.log('track ended')
@@ -92,9 +94,13 @@ export class Player {
     if (keepPlaying) this.play()
   }
 
-  setRate(rate: number): void {
-    this.rate = rate
-    this.applyRate()
+  /** Call when the speed that the current song should play at may have changed. */
+  refreshRate(): void {
+    const rate = this.current ? this.rateFor(this.current) : 1
+    this.audio.preservesPitch = true
+    // Changing src resets playbackRate to defaultPlaybackRate, so set both.
+    this.audio.defaultPlaybackRate = rate
+    this.audio.playbackRate = rate
   }
 
   play(): void {
@@ -148,7 +154,7 @@ export class Player {
     if (track) {
       this.url = URL.createObjectURL(track.blob)
       this.audio.src = this.url
-      this.applyRate()
+      this.refreshRate()
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.artist })
       }
@@ -160,13 +166,6 @@ export class Player {
     }
     if (oldUrl) URL.revokeObjectURL(oldUrl)
     this.onChange()
-  }
-
-  private applyRate(): void {
-    this.audio.preservesPitch = true
-    // Changing src resets playbackRate to defaultPlaybackRate, so set both.
-    this.audio.defaultPlaybackRate = this.rate
-    this.audio.playbackRate = this.rate
   }
 
   private sync(state: MediaSessionPlaybackState): void {

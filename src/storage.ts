@@ -5,12 +5,15 @@ export interface Playlist {
   id?: number
   name: string
   tracks: Track[]
+  /** BPM that every song is matched to, if the playlist is locked. */
+  lockedBpm?: number
 }
 
 interface StoredPlaylist {
   id: number
   name: string
   songIds: number[]
+  lockedBpm?: number
 }
 
 type StoredSong = Track & { id: number }
@@ -73,9 +76,10 @@ export const loadPlaylists = (): Promise<Playlist[]> =>
     const allSongs: IDBRequest<StoredSong[]> = songs.getAll()
     return () => {
       const byId = new Map(allSongs.result.map((song) => [song.id, song]))
-      return allPlaylists.result.map(({ id, name, songIds }) => ({
+      return allPlaylists.result.map(({ id, name, songIds, lockedBpm }) => ({
         id,
         name,
+        lockedBpm,
         tracks: songIds.flatMap((songId) => byId.get(songId) ?? []),
       }))
     }
@@ -87,9 +91,9 @@ export const loadPlaylists = (): Promise<Playlist[]> =>
  */
 export const savePlaylist = (playlist: Playlist): Promise<void> =>
   run('readwrite', (playlists, songs) => {
-    const { id, name, tracks } = playlist
-    const added = tracks.map(({ id, artist, title, bpm, blob }) =>
-      id === undefined ? songs.add({ artist, title, bpm, blob }) : null,
+    const { id, name, tracks, lockedBpm } = playlist
+    const added = tracks.map(({ id, artist, title, bpm, shiftBpm, blob }) =>
+      id === undefined ? songs.add({ artist, title, bpm, shiftBpm, blob }) : null,
     )
     let songIds: number[] = []
     let saved: IDBRequest<IDBValidKey>
@@ -98,7 +102,7 @@ export const savePlaylist = (playlist: Playlist): Promise<void> =>
     previous.onsuccess = () => {
       songIds = tracks.map((track, i) => track.id ?? (added[i]!.result as number))
       for (const old of previous.result?.songIds ?? []) if (!songIds.includes(old)) songs.delete(old)
-      saved = playlists.put(id === undefined ? { name, songIds } : { id, name, songIds })
+      saved = playlists.put(id === undefined ? { name, songIds, lockedBpm } : { id, name, songIds, lockedBpm })
     }
     return () => {
       playlist.id = saved.result as number
@@ -106,12 +110,12 @@ export const savePlaylist = (playlist: Playlist): Promise<void> =>
     }
   })
 
-/** Adds the BPM to a saved song, unless the song has been deleted. */
-export const saveBpm = (id: number, bpm: number): Promise<void> =>
+/** Changes details of a saved song, unless the song has been deleted. */
+export const updateSong = (id: number, changes: Pick<Track, 'bpm' | 'shiftBpm'>): Promise<void> =>
   run('readwrite', (_, songs) => {
     const saved: IDBRequest<StoredSong | undefined> = songs.get(id)
     saved.onsuccess = () => {
-      if (saved.result) songs.put({ ...saved.result, bpm })
+      if (saved.result) songs.put({ ...saved.result, ...changes })
     }
     return () => undefined
   })

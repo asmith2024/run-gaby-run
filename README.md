@@ -1,6 +1,6 @@
 # Run Gaby Run
 
-A small web music player for running: it plays your own music files as a playlist and lets you change the tempo without changing the pitch.
+A small web music player for running: it plays your own music files as a playlist and lets you change the BPM without changing the pitch.
 
 It is currently a **playback test page** for checking how audio behaves on an iPhone, especially with the screen locked or when opened from the Home Screen.
 
@@ -12,8 +12,9 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 - Lets you add, remove and reorder songs in a playlist, without interrupting the one that is playing. Songs added together are sorted by filename. To reorder, drag a song up or down: anywhere on it with a mouse, or by its ≡ handle on a touch screen. With a keyboard, focus the handle and use the arrow keys.
 - Shows the artist and title from each file's tags (ID3 or FLAC Vorbis comments), or from the filename (`Artist - Title.mp3`) if it has none.
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
-- Adjusts tempo from -15% to +15% with pitch preserved.
-- Shows the song's base BPM and its BPM at the adjusted tempo. The base comes from the file's BPM tag or, if it has none, is estimated from the audio, so it can be wrong (sometimes half or double). Untagged files over 15 minutes are not estimated.
+- Finds each song's BPM in the background after you add it, from the file's BPM tag or, if it has none, by estimating it from the audio. Estimates can be wrong, sometimes half or double. Untagged files over 15 minutes are not estimated.
+- **Shift** changes the BPM of the current song, by up to 25% either way, with pitch preserved. It is saved for that song in that playlist.
+- **Lock** matches every song in the playlist to the current BPM, including songs added later, until you turn it off. Each song plays at that BPM, or at half or double it if that changes the song less. Songs with no known BPM play at normal speed.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
 - Keeps an event log that survives the page being closed.
@@ -66,8 +67,8 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 
 The app is plain TypeScript built with Vite, with no runtime dependencies.
 
-- `src/player.ts`: playlist, playback, tempo and lock-screen controls
-- `src/bpm.ts`: finds a song's BPM from its tags or audio
+- `src/player.ts`: playlist, playback, speed and lock-screen controls
+- `src/bpm.ts`: finds a song's BPM and works out its playback speed
 - `src/metadata.ts`: reads artist, title and BPM from ID3 tags, FLAC tags or the filename
 - `src/formats.ts`: the audio formats offered in the file picker
 - `src/drag.ts`: dragging songs to reorder them

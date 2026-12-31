@@ -13,9 +13,12 @@ p { margin: .4rem 0; }
 .tabs button[aria-selected='true'] { color: #f2f4f5; font-weight: 650; border-bottom-color: #c8f169; }
 #artist { margin-top: 1.2rem; min-height: 1.3em; overflow-wrap: anywhere; }
 #time { margin: 1rem 0 0; text-align: right; font-variant-numeric: tabular-nums; }
-.tempo-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .8rem; margin: 1.5rem 0 .5rem; }
-.tempo-header h2 { margin: 0; }
-#bpm { margin-left: auto; font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
+.bpm-row { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .5rem; }
+.bpm-row h2 { margin: 0; }
+.bpm-row button { min-height: 2.75rem; padding: 0 .9rem; }
+.bpm-row button[aria-pressed='true'] { background: #c8f169; color: #14171a; }
+#bpm { flex: 1; margin: 0; font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
+#bpm span { display: block; }
 #up-next { overflow-wrap: anywhere; }
 .controls { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; margin: 1rem 0; }
 .controls button { display: grid; place-items: center; padding: 0; }

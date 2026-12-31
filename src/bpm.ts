@@ -1,10 +1,12 @@
 import { readFileTags } from './metadata'
+import type { Track } from './player'
 
 /** Low enough to keep decoded songs small, and still well above what beats need. */
 const SAMPLE_RATE = 22050
 const FRAME = 256
 /** Longer files, such as DJ mixes, would take too much memory to decode on a phone. */
 const MAX_DECODE_SECONDS = 15 * 60
+const DURATION_TIMEOUT_MS = 10_000
 const MAX_ANALYSED_SECONDS = 120
 const MIN_BPM = 70
 const MAX_BPM = 190
@@ -74,12 +76,54 @@ export function detectBpm(samples: Float32Array, sampleRate: number): number | u
   return best.strength >= MIN_STRENGTH ? Math.round(best.bpm * 10) / 10 : undefined
 }
 
-/** The song's BPM from its tags or, failing that, estimated from its audio. */
-export async function findBpm(song: Blob, seconds: number): Promise<number | undefined> {
+/** Speed at which a song's beat fits the target BPM, or half or double it, whichever changes the song least. */
+export function lockRate(base: number, target: number): number {
+  let rate = target / base
+  while (rate > Math.SQRT2) rate /= 2
+  while (rate < Math.SQRT1_2) rate *= 2
+  return rate
+}
+
+/** Speed for a song: the playlist's locked BPM comes first, then the song's own shift. */
+export function playbackRate({ bpm, shiftBpm }: Pick<Track, 'bpm' | 'shiftBpm'>, lockedBpm?: number): number {
+  if (!bpm) return 1
+  if (lockedBpm) return lockRate(bpm, lockedBpm)
+  return shiftBpm ? shiftBpm / bpm : 1
+}
+
+/** Length of a song in seconds, read without decoding it. */
+function readDuration(song: Blob): Promise<number> {
+  const audio = document.createElement('audio')
+  const url = URL.createObjectURL(song)
+  return new Promise<number>((resolve, reject) => {
+    setTimeout(() => reject(new Error('timed out reading the length')), DURATION_TIMEOUT_MS)
+    audio.onloadedmetadata = () => resolve(audio.duration)
+    audio.onerror = () => reject(new Error('could not read the length'))
+    audio.preload = 'metadata'
+    audio.src = url
+    audio.load()
+  }).finally(() => {
+    audio.removeAttribute('src')
+    URL.revokeObjectURL(url)
+  })
+}
+
+/**
+ * The song's BPM from its tags or, failing that, estimated from its audio. Null if neither gives one.
+ * Throws if it could not be checked this time. Pass the song's length if it is already known.
+ */
+export async function findBpm(song: Blob, knownSeconds?: number): Promise<number | null> {
   const { bpm } = await readFileTags(song)
-  if (bpm || seconds > MAX_DECODE_SECONDS) return bpm
+  if (bpm) return bpm
+  if ((knownSeconds ?? (await readDuration(song))) > MAX_DECODE_SECONDS) return null
   // Only decodes: playback stays with the <audio> element.
   const context = new OfflineAudioContext(1, 1, SAMPLE_RATE)
-  const audio = await context.decodeAudioData(await song.arrayBuffer())
-  return detectBpm(audio.getChannelData(0), audio.sampleRate)
+  try {
+    const audio = await context.decodeAudioData(await song.arrayBuffer())
+    return detectBpm(audio.getChannelData(0), audio.sampleRate) ?? null
+  } catch (error) {
+    // The browser cannot decode this format, and trying again would not help.
+    if (error instanceof DOMException && error.name === 'EncodingError') return null
+    throw error
+  }
 }
