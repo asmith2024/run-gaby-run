@@ -9,6 +9,7 @@ import { deletePlaylist, loadPlaylists, savePlaylist, updateSong, type Playlist 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T
 
 const LOG_KEY = 'test-log'
+const HALF_SPEED_KEY = 'half-speed'
 const MAX_LOG_LINES = 200
 const SKIP_SECONDS = 10
 const PLAY_GLYPH = 'M7 4v16l13-8z'
@@ -55,9 +56,13 @@ const playlists: Playlist[] = []
 let selected = -1
 const playlistSelect = $<HTMLSelectElement>('playlist-select')
 
-const player = new Player($<HTMLAudioElement>('audio'), render, log, (track) =>
-  playbackRate(track, playlists[selected]?.lockedBpm),
-)
+// On unless it has been turned off.
+const halfSpeed = $<HTMLInputElement>('half-speed')
+halfSpeed.checked = localStorage.getItem(HALF_SPEED_KEY) !== 'off'
+
+const rateFor = (track: Track) => playbackRate(track, playlists[selected]?.lockedBpm, halfSpeed.checked)
+
+const player = new Player($<HTMLAudioElement>('audio'), render, log, rateFor)
 const { audio } = player
 
 /** Loads a playlist from its first song, carrying on playing if music was playing. */
@@ -366,7 +371,7 @@ function renderBpm(): void {
   if (current && !base) label = base === null || failedBpm.has(current) ? 'Unknown' : 'Finding…'
   $('base-label').textContent = label
   $('base-bpm').textContent = base ? String(Math.round(base)) : '–'
-  $('adjusted-bpm').textContent = current && base ? String(Math.round(base * playbackRate(current, lockedBpm))) : '–'
+  $('adjusted-bpm').textContent = current && base ? String(Math.round(base * rateFor(current))) : '–'
 
   shiftButton.disabled = !base || !!lockedBpm
   shiftButton.setAttribute('aria-pressed', String(!!current?.shiftBpm))
@@ -445,6 +450,12 @@ lockButton.onclick = () => {
   log(`${playlist.lockedBpm ? `locked to ${playlist.lockedBpm} BPM` : 'unlocked'}: ${playlist.name}`)
   refreshBpm()
   void save(playlist)
+}
+
+halfSpeed.onchange = () => {
+  localStorage.setItem(HALF_SPEED_KEY, halfSpeed.checked ? 'on' : 'off')
+  log(`half-speed BPM ${halfSpeed.checked ? 'on' : 'off'}`)
+  refreshBpm()
 }
 
 let findingBpms = false

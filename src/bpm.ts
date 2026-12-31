@@ -84,10 +84,17 @@ export function lockRate(base: number, target: number): number {
   return rate
 }
 
-/** Speed for a song: the playlist's locked BPM comes first, then the song's own shift. */
-export function playbackRate({ bpm, shiftBpm }: Pick<Track, 'bpm' | 'shiftBpm'>, lockedBpm?: number): number {
+/**
+ * Speed for a song: the playlist's locked BPM comes first, then the song's own shift.
+ * Without allowHalf, a locked song plays at exactly the locked BPM, never at half or double it.
+ */
+export function playbackRate(
+  { bpm, shiftBpm }: Pick<Track, 'bpm' | 'shiftBpm'>,
+  lockedBpm?: number,
+  allowHalf = true,
+): number {
   if (!bpm) return 1
-  if (lockedBpm) return lockRate(bpm, lockedBpm)
+  if (lockedBpm) return allowHalf ? lockRate(bpm, lockedBpm) : lockedBpm / bpm
   return shiftBpm ? shiftBpm / bpm : 1
 }
 

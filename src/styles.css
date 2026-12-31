@@ -57,5 +57,13 @@ li .track { flex: 1; min-width: 0; text-align: left; padding: .5rem .8rem; overf
 li .handle { font-size: 1.4rem; cursor: grab; touch-action: none; }
 li .remove { color: #ff9d94; }
 li button[aria-current] { outline: 2px solid #c8f169; }
-pre { white-space: pre-wrap; font-size: .8rem; background: #1d2125; padding: .7rem; border-radius: .6rem; min-height: 4rem; }
+pre { white-space: pre-wrap; font-size: .8rem; background: #1d2125; padding: .7rem; border-radius: .6rem; height: 10rem; overflow-y: auto; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3rem; font-weight: 650; }
+.setting input {
+  flex: none; appearance: none; -webkit-appearance: none; width: 3.2rem; height: 1.9rem; margin: 0; padding: .2rem;
+  border-radius: 1rem; background: #434b52;
+}
+.setting input::before { content: ''; display: block; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #f2f4f5; transition: transform .15s; }
+.setting input:checked { background: #c8f169; }
+.setting input:checked::before { background: #14171a; transform: translateX(1.3rem); }
 .wide { width: 100%; }

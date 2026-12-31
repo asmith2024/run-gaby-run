@@ -6,7 +6,7 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 
 ## Features
 
-- Has three tabs: **Player**, **Playlists** and **Logs**.
+- Has three tabs: **Player**, **Playlists** and **Config**.
 - Builds playlists from audio files on your device. They are not uploaded anywhere.
 - Accepts every common audio format that the browser can play, such as MP3, FLAC, M4A and WAV.
 - Lets you add, remove and reorder songs in a playlist, without interrupting the one that is playing. Songs added together are sorted by filename. To reorder, drag a song up or down: anywhere on it with a mouse, or by its ≡ handle on a touch screen. With a keyboard, focus the handle and use the arrow keys.
@@ -14,10 +14,10 @@ It is currently a **playback test page** for checking how audio behaves on an iP
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Finds each song's BPM in the background after you add it, from the file's BPM tag or, if it has none, by estimating it from the audio. Estimates can be wrong, sometimes half or double. Untagged files over 15 minutes are not estimated.
 - **Shift** changes the BPM of the current song, by up to 25% either way, with pitch preserved. It is saved for that song in that playlist.
-- **Lock** matches every song in the playlist to the current BPM, including songs added later, until you turn it off. Moving the slider while locked changes the BPM for the whole playlist. Each song plays at that BPM, or at half or double it if that changes the song less. Songs with no known BPM play at normal speed.
+- **Lock** matches every song in the playlist to the current BPM, including songs added later, until you turn it off. Moving the slider while locked changes the BPM for the whole playlist. Each song plays at that BPM, or at half or double it if that changes the song less. To always use the exact BPM, turn off **Allow half-speed BPM** in the **Config** tab. Songs with no known BPM play at normal speed.
 - Moves to the next song automatically and stops at the end of the playlist.
 - Supports play, pause, next and previous from the lock screen or headphones, where the browser allows it.
-- Keeps an event log that survives the page being closed.
+- Keeps an event log, in the **Config** tab, that survives the page being closed.
 
 Playlists and copies of their songs are saved in the browser on that device, and stay there until you delete them in the **Playlists** tab. Deleting a playlist does not affect your original files. Clearing the browser's site data removes them, and the browser may also do so if the site goes unused or space runs low. FLAC files are usually several times larger than MP3s, so they fill that space sooner. A Home Screen app on iPhone has its own storage, so add your playlists there rather than in Safari.
 
@@ -58,10 +58,10 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 ## Testing on an iPhone
 
 1. Open the deployed site in Safari. To use the development server instead, run `npm run dev -- --host` and open the network URL it prints, with the phone on the same Wi-Fi.
-2. Optionally, use Share > Add to Home Screen and open it from there. The **Logs** tab shows whether it is running as a browser tab or a Home Screen app.
+2. Optionally, use Share > Add to Home Screen and open it from there. The **Config** tab shows whether it is running as a browser tab or a Home Screen app.
 3. In the **Playlists** tab, press **Add a Song** and choose some audio files. Then press play in the **Player** tab.
 4. Drag the playback slider close to the end, then lock the phone to check that the next song starts.
-5. Unlock it and read the **Logs** tab. Events that happened while the page was hidden are marked `[hidden]`.
+5. Unlock it and read the **Config** tab. Events that happened while the page was hidden are marked `[hidden]`.
 
 ## How it works
 

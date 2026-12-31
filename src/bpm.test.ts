@@ -44,6 +44,12 @@ describe('playbackRate', () => {
     expect(playbackRate({ bpm: 100, shiftBpm: 110 }, 90)).toBeCloseTo(0.9)
   })
 
+  it('matches the lock exactly when half speed is not allowed', () => {
+    expect(playbackRate({ bpm: 88 }, 170, true)).toBeCloseTo(85 / 88)
+    expect(playbackRate({ bpm: 88 }, 170, false)).toBeCloseTo(170 / 88)
+    expect(playbackRate({ bpm: 170 }, 80, false)).toBeCloseTo(80 / 170)
+  })
+
   it('leaves songs without a known BPM alone', () => {
     expect(playbackRate({}, 170)).toBe(1)
     expect(playbackRate({ bpm: null }, 170)).toBe(1)

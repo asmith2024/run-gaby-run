@@ -13,7 +13,7 @@
     <div class="tabs" role="tablist" aria-label="Views">
       <button id="tab-player" role="tab" aria-controls="panel-player" aria-selected="true">Player</button>
       <button id="tab-playlists" role="tab" aria-controls="panel-playlists" aria-selected="false" tabindex="-1">Playlists</button>
-      <button id="tab-logs" role="tab" aria-controls="panel-logs" aria-selected="false" tabindex="-1">Logs</button>
+      <button id="tab-config" role="tab" aria-controls="panel-config" aria-selected="false" tabindex="-1">Config</button>
     </div>
 
     <section id="panel-player" role="tabpanel" aria-labelledby="tab-player">
@@ -74,10 +74,18 @@
       <div id="playlists"></div>
     </section>
 
-    <section id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
+    <section id="panel-config" role="tabpanel" aria-labelledby="tab-config" hidden>
+      <label class="setting" for="half-speed">
+        <span>Allow half-speed BPM</span>
+        <input id="half-speed" type="checkbox" role="switch" aria-describedby="half-speed-help" />
+      </label>
+      <p id="half-speed-help" class="muted">
+        On: songs in a locked playlist may play at half or double the locked BPM, if that changes them less. Off: every song
+        plays at exactly the locked BPM, even if it sounds very fast or slow.
+      </p>
       <p class="muted">Running as: <span id="mode"></span></p>
       <h2>Log (newest first)</h2>
-      <pre id="log"></pre>
+      <pre id="log" tabindex="0" aria-label="Log"></pre>
       <button id="clear" class="wide">Clear log</button>
     </section>
 
