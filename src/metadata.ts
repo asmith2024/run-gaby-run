@@ -1,3 +1,5 @@
+import { stripExtension } from './formats'
+
 export interface Tags {
   artist?: string
   title?: string
@@ -109,7 +111,7 @@ async function readFlacTags(file: File, offset: number): Promise<Tags> {
 
 /** Fallback for untagged files: understands "01 - Artist - Title.mp3" and "Artist - Title.flac". */
 export function tagsFromFilename(filename: string): Tags & { title: string } {
-  const name = filename.replace(/\.(mp3|flac)$/i, '')
+  const name = stripExtension(filename)
   const withoutNumber = name.replace(/^\d{1,3}\s*[-._]\s*/, '') || name
   const split = withoutNumber.indexOf(' - ')
   if (split < 1) return { title: withoutNumber }

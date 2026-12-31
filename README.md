@@ -1,13 +1,15 @@
 # Run Gaby Run
 
-A small web music player for running: it plays your own MP3 and FLAC files as a playlist and lets you change the tempo without changing the pitch.
+A small web music player for running: it plays your own music files as a playlist and lets you change the tempo without changing the pitch.
 
 It is currently a **playback test page** for checking how audio behaves on an iPhone, especially with the screen locked or when opened from the Home Screen.
 
 ## Features
 
 - Has three tabs: **Player**, **Playlists** and **Logs**.
-- Builds playlists from MP3 and FLAC files on your device, sorted by filename. They are not uploaded anywhere.
+- Builds playlists from audio files on your device. They are not uploaded anywhere.
+- Accepts every common audio format that the browser can play, such as MP3, FLAC, M4A and WAV.
+- Lets you add, remove and reorder songs in a playlist, without interrupting the one that is playing. Songs added together are sorted by filename. To reorder, drag a song up or down: anywhere on it with a mouse, or by its ≡ handle on a touch screen. With a keyboard, focus the handle and use the arrow keys.
 - Shows the artist and title from each file's tags (ID3 or FLAC Vorbis comments), or from the filename (`Artist - Title.mp3`) if it has none.
 - Lets you jump anywhere in a song with the slider, or skip 10 seconds back or ahead.
 - Adjusts tempo from -15% to +15% with pitch preserved.
@@ -55,7 +57,7 @@ To test from a phone on the same Wi-Fi, open `http://<your computer's IP address
 
 1. Open the deployed site in Safari. To use the development server instead, run `npm run dev -- --host` and open the network URL it prints, with the phone on the same Wi-Fi.
 2. Optionally, use Share > Add to Home Screen and open it from there. The **Logs** tab shows whether it is running as a browser tab or a Home Screen app.
-3. In the **Playlists** tab, choose some MP3 or FLAC files. Then press play in the **Player** tab.
+3. In the **Playlists** tab, press **Add a Song** and choose some audio files. Then press play in the **Player** tab.
 4. Drag the playback slider close to the end, then lock the phone to check that the next song starts.
 5. Unlock it and read the **Logs** tab. Events that happened while the page was hidden are marked `[hidden]`.
 
@@ -65,6 +67,8 @@ The app is plain TypeScript built with Vite, with no runtime dependencies.
 
 - `src/player.ts`: playlist, playback, tempo and lock-screen controls
 - `src/metadata.ts`: reads artist and title from ID3 tags, FLAC tags or the filename
+- `src/formats.ts`: the audio formats offered in the file picker
+- `src/drag.ts`: dragging songs to reorder them
 - `src/storage.ts`: saves playlists and songs in IndexedDB
 - `src/main.ts`: tabs, playlists, the page's controls and the log
 - `src/*.test.ts`: unit tests

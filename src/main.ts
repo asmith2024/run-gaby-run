@@ -1,6 +1,8 @@
 import './styles.css'
+import { makeDraggable } from './drag'
+import { acceptedFormats } from './formats'
 import { readTags } from './metadata'
-import { formatTime, Player, type Track } from './player'
+import { formatTime, moveItem, Player, type Track } from './player'
 import { deletePlaylist, loadPlaylists, savePlaylist, type Playlist } from './storage'
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T
@@ -87,7 +89,10 @@ function unusedName(): string {
 async function removePlaylist(playlist: Playlist): Promise<void> {
   if (!confirm(`Delete "${playlist.name}"? Your original files are not affected.`)) return
   try {
-    if (playlist.id !== undefined) await deletePlaylist(playlist.id)
+    // The id is read when its turn comes, as an earlier save may still be setting it.
+    await queueStorage(async () => {
+      if (playlist.id !== undefined) await deletePlaylist(playlist.id)
+    })
   } catch (error) {
     reportStorage(`Could not delete "${playlist.name}".`, error)
     return
@@ -109,36 +114,76 @@ async function removePlaylist(playlist: Playlist): Promise<void> {
 
 playlistSelect.onchange = () => selectPlaylist(Number(playlistSelect.value))
 
-$<HTMLInputElement>('files').onchange = async (event) => {
-  const input = event.target as HTMLInputElement
+// Saves and deletes run one at a time, so quick edits cannot overlap.
+let storageQueue: Promise<unknown> = Promise.resolve()
+
+function queueStorage(work: () => Promise<void>): Promise<void> {
+  const result = storageQueue.then(work)
+  storageQueue = result.catch(() => {})
+  return result
+}
+
+async function save(playlist: Playlist): Promise<void> {
+  try {
+    // It may have been deleted while waiting its turn.
+    await queueStorage(async () => {
+      if (playlists.includes(playlist)) await savePlaylist(playlist)
+    })
+    reportStorage('')
+  } catch (error) {
+    reportStorage(`Could not save changes to "${playlist.name}" on this device. They will be lost when the page closes.`, error)
+  }
+}
+
+/** Replaces a playlist's tracks on screen, in the player and on the device. */
+function setTracks(playlist: Playlist, tracks: Track[]): Promise<void> {
+  playlist.tracks = tracks
+  if (playlists[selected] === playlist) player.update(tracks)
+  else render()
+  return save(playlist)
+}
+
+const filesInput = $<HTMLInputElement>('files')
+const addSongButton = $<HTMLButtonElement>('add-song')
+filesInput.accept = acceptedFormats((type) => audio.canPlayType(type) !== '')
+
+/** Playlist that the chosen files will go into, or null to make a new one. */
+let addTarget: Playlist | null = null
+
+function chooseFiles(target: Playlist | null): void {
+  addTarget = target
+  filesInput.click()
+}
+
+addSongButton.onclick = () => chooseFiles(null)
+
+filesInput.onchange = async () => {
   const nameInput = $<HTMLInputElement>('playlist-name')
-  const files = [...(input.files ?? [])]
+  const target = addTarget
+  const files = [...(filesInput.files ?? [])]
   if (!files.length) return
   const name = nameInput.value.trim()
   // Cleared so that choosing the same files again still fires a change event.
-  input.value = ''
-  nameInput.value = ''
+  filesInput.value = ''
+  if (!target) nameInput.value = ''
 
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  const tracks = await Promise.all(files.map(async (file) => ({ ...(await readTags(file)), blob: file })))
-  const playlist: Playlist = { name: name || unusedName(), tracks }
-  playlists.push(playlist)
+  const tracks: Track[] = await Promise.all(files.map(async (file) => ({ ...(await readTags(file)), blob: file })))
   log(`loaded ${tracks.length} song(s)`)
-  // Adding a playlist should not interrupt the one that is playing.
-  if (audio.paused) selectPlaylist(playlists.length - 1)
-  else render()
-
-  try {
-    const id = await savePlaylist(playlist)
-    // It may have been deleted while it was still being saved.
-    if (playlists.includes(playlist)) playlist.id = id
-    else await deletePlaylist(id)
-    reportStorage('')
-    // Ask the browser not to clear the songs when space runs low.
-    await navigator.storage?.persist?.()
-  } catch (error) {
-    reportStorage(`Could not save "${playlist.name}" on this device. It will be lost when the page closes.`, error)
+  if (target) {
+    // It may have been deleted while the files were being read.
+    if (!playlists.includes(target)) return
+    await setTracks(target, [...target.tracks, ...tracks])
+  } else {
+    const playlist: Playlist = { name: name || unusedName(), tracks }
+    playlists.push(playlist)
+    // Adding a playlist should not interrupt the one that is playing.
+    if (audio.paused) selectPlaylist(playlists.length - 1)
+    else render()
+    await save(playlist)
   }
+  // Ask the browser not to clear the songs when space runs low.
+  await navigator.storage?.persist?.().catch(() => false)
 }
 
 async function restorePlaylists(): Promise<void> {
@@ -148,14 +193,74 @@ async function restorePlaylists(): Promise<void> {
   } catch (error) {
     reportStorage('Could not load saved playlists.', error)
   }
-  $<HTMLInputElement>('files').disabled = false
+  addSongButton.disabled = false
 }
 
 // Display
 
 const describe = (track: Track) => `${track.artist} – ${track.title}`
 
+function trackButton(text: string, label: string, onclick: () => void): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.textContent = text
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.onclick = onclick
+  return button
+}
+
+/** True while a song is being dragged, when redrawing the list would drop it. */
+let dragging = false
+
+/** Moves a song with the arrow keys. */
+function moveTrack(playlist: Playlist, from: number, delta: number): void {
+  if (!playlist.tracks[from + delta]) return
+  void setTracks(playlist, moveItem(playlist.tracks, from, delta))
+  // The list was redrawn, so put keyboard focus back on the song that moved.
+  const row = $('playlists').querySelectorAll('ol')[playlists.indexOf(playlist)].children[from + delta]
+  row.querySelector<HTMLButtonElement>('.handle')!.focus()
+}
+
+function trackRow(playlist: Playlist, track: Track, p: number, t: number): HTMLLIElement {
+  const name = describe(track)
+  const play = document.createElement('button')
+  play.className = 'track'
+  play.textContent = name
+  if (p === selected && t === player.index) play.setAttribute('aria-current', 'true')
+  play.onclick = () => playTrack(p, t)
+
+  const number = document.createElement('span')
+  number.className = 'number muted'
+  number.textContent = String(t + 1)
+  const remove = trackButton('✕', `Remove ${name}`, () => {
+    log(`removed: ${track.title}`)
+    void setTracks(playlist, playlist.tracks.filter((other) => other !== track))
+  })
+  remove.className = 'remove'
+
+  const item = document.createElement('li')
+  const handle = trackButton('≡', `Move ${name}: drag, or use the up and down arrow keys`, () => {})
+  handle.className = 'handle'
+  handle.onkeydown = (event) => {
+    const delta = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+    if (!delta) return
+    event.preventDefault()
+    moveTrack(playlist, t, delta)
+  }
+  item.append(number, play, remove, handle)
+  makeDraggable(item, handle, {
+    onStart: () => (dragging = true),
+    onEnd: (from, to) => {
+      dragging = false
+      if (from === to) render()
+      else void setTracks(playlist, moveItem(playlist.tracks, from, to - from))
+    },
+  })
+  return item
+}
+
 function renderPlaylists(): void {
+  if (dragging) return
   playlistSelect.replaceChildren(
     ...(playlists.length ? playlists.map((p, i) => new Option(p.name, String(i))) : [new Option('No playlists yet', '')]),
   )
@@ -175,17 +280,14 @@ function renderPlaylists(): void {
       header.append(heading, remove)
       const list = document.createElement('ol')
       list.append(
-        ...playlist.tracks.map((track, t) => {
-          const button = document.createElement('button')
-          button.textContent = describe(track)
-          if (p === selected && t === player.index) button.setAttribute('aria-current', 'true')
-          button.onclick = () => playTrack(p, t)
-          const item = document.createElement('li')
-          item.append(button)
-          return item
-        }),
+        ...playlist.tracks.map((track, t) => trackRow(playlist, track, p, t)),
       )
-      return [header, list]
+      const add = document.createElement('button')
+      add.className = 'wide'
+      add.textContent = 'Add a Song'
+      add.setAttribute('aria-label', `Add a Song to ${playlist.name}`)
+      add.onclick = () => chooseFiles(playlist)
+      return [header, list, add]
     }),
   )
 }
@@ -193,7 +295,7 @@ function renderPlaylists(): void {
 function render(): void {
   const { current, next } = player
   $('artist').textContent = current?.artist ?? ''
-  $('now').textContent = current?.title ?? 'Add a playlist in the Playlists tab'
+  $('now').textContent = current?.title ?? 'Add a song in the Playlists tab'
   $('up-next').textContent = current ? `Up Next: ${next ? describe(next) : 'End of playlist'}` : ''
 
   const playLabel = audio.paused ? 'Play' : 'Pause'

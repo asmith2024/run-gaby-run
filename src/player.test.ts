@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTime, stepIndex } from './player'
+import { formatTime, moveItem, stepIndex } from './player'
 
 describe('stepIndex', () => {
   it('moves within the playlist', () => {
@@ -14,6 +14,15 @@ describe('stepIndex', () => {
 
   it('has nowhere to go in an empty playlist', () => {
     expect(stepIndex(0, 1, 0)).toBeNull()
+  })
+})
+
+describe('moveItem', () => {
+  it('moves an item either way without changing the original', () => {
+    const items = ['a', 'b', 'c']
+    expect(moveItem(items, 0, 1)).toEqual(['b', 'a', 'c'])
+    expect(moveItem(items, 2, -1)).toEqual(['a', 'c', 'b'])
+    expect(items).toEqual(['a', 'b', 'c'])
   })
 })
 

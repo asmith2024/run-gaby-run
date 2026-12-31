@@ -22,6 +22,7 @@ button:disabled, input:disabled, select:disabled { opacity: .45; }
 .playlist-header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin: 1.5rem 0 .5rem; }
 .playlist-header h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .playlist-header button { min-height: 2.75rem; padding: 0 .9rem; color: #ff9d94; }
+#add-song { margin-top: .6rem; }
 #storage-message { color: #ff9d94; }
 select, input[type='text'] {
   width: 100%; box-sizing: border-box; min-height: 3rem; margin-top: .3rem; padding: 0 .8rem; border: 1px solid #434b52;
@@ -34,7 +35,13 @@ button {
 #play { background: #c8f169; color: #14171a; }
 input[type='range'] { width: 100%; margin: 0; height: 3rem; accent-color: #c8f169; }
 ol { list-style: none; margin: 0; padding: 0; }
-li button { width: 100%; text-align: left; padding: .5rem .8rem; margin-bottom: .4rem; overflow-wrap: anywhere; }
+li { display: flex; align-items: center; gap: .3rem; margin-bottom: .4rem; -webkit-user-select: none; user-select: none; }
+li.dragging { position: relative; z-index: 1; opacity: .85; }
+.number { flex: none; min-width: 1.6rem; text-align: right; padding-right: .2rem; font-variant-numeric: tabular-nums; }
+li button { flex: none; width: 2.75rem; padding: 0; }
+li .track { flex: 1; min-width: 0; text-align: left; padding: .5rem .8rem; overflow-wrap: anywhere; }
+li .handle { font-size: 1.4rem; cursor: grab; touch-action: none; }
+li .remove { color: #ff9d94; }
 li button[aria-current] { outline: 2px solid #c8f169; }
 pre { white-space: pre-wrap; font-size: .8rem; background: #1d2125; padding: .7rem; border-radius: .6rem; min-height: 4rem; }
 .wide { width: 100%; }

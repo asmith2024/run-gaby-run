@@ -1,4 +1,6 @@
 export interface Track {
+  /** Set once the song has been saved on the device. */
+  id?: number
   artist: string
   title: string
   blob: Blob
@@ -8,6 +10,13 @@ export interface Track {
 export function stepIndex(current: number, delta: number, length: number): number | null {
   const next = current + delta
   return next >= 0 && next < length ? next : null
+}
+
+/** Copy of the list with one item moved by delta places. */
+export function moveItem<T>(items: T[], from: number, delta: number): T[] {
+  const moved = [...items]
+  moved.splice(from + delta, 0, ...moved.splice(from, 1))
+  return moved
 }
 
 /** Formats seconds as m:ss, or h:mm:ss from an hour up. Unknown durations show as 0:00. */
@@ -63,6 +72,22 @@ export class Player {
     this.audio.pause()
     this.tracks = tracks
     this.select(0)
+  }
+
+  /** Swaps in an edited version of the playlist without interrupting the current song, if it is still there. */
+  update(tracks: Track[]): void {
+    const index = this.current ? tracks.indexOf(this.current) : -1
+    this.tracks = tracks
+    if (index >= 0) {
+      this.index = index
+      this.onChange()
+      return
+    }
+    // The current song was removed, so the one after it takes its place.
+    const keepPlaying = !this.audio.paused && this.index < tracks.length
+    this.audio.pause()
+    this.select(Math.max(0, Math.min(this.index, tracks.length - 1)))
+    if (keepPlaying) this.play()
   }
 
   setRate(rate: number): void {
